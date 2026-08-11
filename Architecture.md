@@ -80,7 +80,7 @@ close_session → 后端统一 teardown：停止 Terminal → 清理该会话的
 | `terminal:data` | 后端 → 前端 | 终端输出（UTF-8，4KB 缓冲非阻塞读） |
 | `session:status` | 后端 → 前端 | 会话状态变更（Connecting/Connected/AuthFailed/Timeout/Error/Disconnected），携带 `error: AppErrorInfo` |
 | `session:progress` | 后端 → 前端 | 连接阶段诊断（连接中的卡点提示） |
-| `monitor:snapshot` | 后端 → 前端 | 每 2 秒采集一次服务器指标（含网络接口速率） |
+| `monitor:snapshot` | 后端 → 前端 | 每 2 秒采集一次服务器指标（含网络接口速率；缺失指标为 null） |
 | `task:status` | 后端 → 前端 | 监控长任务状态变更（Pending/Running/Done/Failed），携带 `error: AppErrorInfo` |
 | `sftp:progress` | 后端 → 前端 | 传输进度（约每 500ms） |
 | `sftp:task_status` | 后端 → 前端 | 任务状态变更（Pending/Running/Done/Failed/Cancelled），携带 `error: AppErrorInfo` |
@@ -91,7 +91,7 @@ close_session → 后端统一 teardown：停止 Terminal → 清理该会话的
 - **std::sync::mpsc**：前端写操作通过 channel 发送 `TerminalCommand`（Input/Resize/Shutdown）给终端工作线程
 - **Arc<AtomicBool> shutdown**：会话关闭信号，线程轮询退出
 - **opaque capability**：Terminal / SFTP / Exec 各自持独立 `ssh2::Session`，transport 内部持有 channel 所有权与 blocking mode 调度；registry 锁只用于短暂查找，不跨远程 IO，不同 Session 可并发
-- **监控采集**：monitor_worker 每 2 秒开新 channel 执行远端脚本一次，CPU 用相邻 `/proc/stat` 采样增量计算，网络速率用相邻 `/proc/net/dev` 计数差计算（首次采样为 None）
+- **监控采集**：monitor_worker 每 2 秒开新 channel 执行远端脚本一次，CPU 用相邻 `/proc/stat` 采样增量计算（累计不含 guest，避免双重计数），网络速率用相邻 `/proc/net/dev` 计数差计算（首次采样为 null）；CPU/内存/磁盘字段缺失时为 null（未知），不伪造 0%
 
 ## 6. 安全设计
 

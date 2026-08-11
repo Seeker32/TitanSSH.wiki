@@ -63,7 +63,8 @@ src-tauri/src/
 ### MonitorService + MonitorWorker（约 590 + 700 行）
 - `MonitorService`：start/stop/get_status，维护 taskId 与 session 映射；`transition_task_status` 为单一迁移入口（先更新 registry 校验合法性，再 emit `task:status`）
 - `MonitorWorker`：独立 SSH 连接，每 2 秒执行采集脚本一次
-- 采集脚本解析 `/proc/meminfo`、`/proc/stat`（CPU 增量计算）、`df -B1 /`、`/proc/net/dev`（网络接口 RX/TX 速率，不含 lo，相邻采样差）
+- 采集脚本解析 `/proc/meminfo`、`/proc/stat`（CPU 增量计算，累计不含 guest 以避免双重计数）、`df -B1 /`、`/proc/net/dev`（网络接口 RX/TX 速率，不含 lo，相邻采样差）
+- CPU/内存/磁盘任一字段缺失时为 null（未知），不伪造 0%；网络缺失时 `available: false`
 - 连接/采集失败走 transition 为 Failed（终态），不自动重连；stop 后迟到的迁移被拒绝且不发事件
 
 ### SftpService（sftp_service.rs，约 1600 行）

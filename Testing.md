@@ -43,7 +43,7 @@ cd src-tauri && cargo test   # Rust 全量测试（含 proptest）
 | terminal_service | 连接阶段映射、超时、错误 → SessionStatus 映射、命令队列 |
 | session_manager | 会话注册/关闭/清理，SFTP 连接解绑与迟到注册拒绝 |
 | monitor_service | 任务生命周期、重复启动防护、transition 迁移合法性（Failed 终态拒绝 Done、未知任务抑制事件） |
-| monitor_worker | 采集脚本解析（/proc 增量 CPU、/proc/net/dev 网络速率）、错误回调、shutdown 退出 |
+| monitor_worker | 采集脚本解析（/proc 增量 CPU、/proc/net/dev 网络速率、缺失字段为未知、脚本 guest 不变量）、错误回调、shutdown 退出 |
 | sftp_service | 任务入队/进度/取消/失败、transition 更新 registry 并移除终态令牌、cleanup 语义、worker 全链路（memory_sftp 内存 adapter） |
 | models | proptest 属性测试（毫秒时间戳、百分比、端口范围） |
 | storage（host_store / secure_store） | CRUD 与凭据引用键管理 |

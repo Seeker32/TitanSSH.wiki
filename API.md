@@ -69,11 +69,11 @@
 {
   sessionId: string;
   timestamp: number;
-  cpuUsage: number;
-  memoryUsage: number;
-  diskUsage: number;
-  diskAvailableBytes: number;
-  diskTotalBytes: number;
+  cpuUsage: number | null;       // 无基线或采集缺失时为 null（未知）
+  memoryUsage: number | null;   // MemTotal/MemAvailable 缺失时为 null
+  diskUsage: number | null;     // df 采集失败时为 null
+  diskAvailableBytes: number | null;
+  diskTotalBytes: number | null;
   network: { available: boolean; interfaces: Array<{ name: string; receiveBytesPerSecond: number | null; transmitBytesPerSecond: number | null }> };
 }
 ```
@@ -131,3 +131,4 @@ Pending ─▶ Running ─▶ Done
 - 命令失败统一返回 `AppErrorInfo`（不再回退到裸字符串），前端 `toAppError` 兜底规范化未知 rejection
 - 连接类错误同时通过 `session:status` 事件推送
 - 前端收到事件先校验存在性（如未知 taskId 忽略），不允许因过期事件崩溃
+- 监控指标为 null 表示"未知"而非 0：首轮 CPU 无基线、MemAvailable 缺失（旧内核）、df 失败等场景前端显示 `--`，不伪造 0%

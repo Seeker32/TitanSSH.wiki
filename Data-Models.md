@@ -50,14 +50,16 @@
 {
   sessionId: string;
   timestamp: number;          // 采集时间
-  cpuUsage: number;           // 0.0 ~ 100.0（/proc/stat 增量计算）
-  memoryUsage: number;        // 0.0 ~ 100.0
-  diskUsage: number;          // 0.0 ~ 100.0（根分区）
-  diskAvailableBytes: number; // 根分区剩余容量
-  diskTotalBytes: number;     // 根分区总容量
+  cpuUsage: number | null;    // 0.0 ~ 100.0（/proc/stat 增量计算）；无基线或缺失时为 null
+  memoryUsage: number | null; // 0.0 ~ 100.0（MemAvailable）；字段缺失时为 null
+  diskUsage: number | null;   // 0.0 ~ 100.0（根分区，df Use%）；df 失败时为 null
+  diskAvailableBytes: number | null; // 根分区剩余容量；df 失败时为 null
+  diskTotalBytes: number | null;     // 根分区总容量；df 失败时为 null
   network: NetworkSnapshot;
 }
 ```
+
+> 指标为 `null` 表示"未知"而非 0（与网络速率首轮 null 语义一致）：首轮 CPU 无基线样本、`MemAvailable` 缺失（< 3.14 内核）、`df` 采集失败（如 busybox 不支持 `-B1`）时前端展示 `--`，不伪造 0% 或 100%。
 
 ### NetworkSnapshot / NetworkInterface（网络采集）
 
