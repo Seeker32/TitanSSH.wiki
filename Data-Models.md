@@ -2,6 +2,14 @@
 
 所有模型 JSON 序列化 camelCase，时间戳为 Unix 毫秒。前后端类型一一对应（Rust serde ↔ TS types）。
 
+## AppErrorInfo（跨边界错误 payload）
+
+```ts
+{ code: string; detail: string | null }
+```
+
+稳定英文错误码（`AppError::code()`）：`SshConnectionError` / `AuthenticationError` / `SessionNotFound` / `InvalidHostConfig` / `StorageError` / `IoError` / `SshProtocolError` / `SecureStoreError` / `CredentialNotFound` / `SftpChannelError` / `SftpPermissionDenied` / `SftpPathNotFound` / `SftpTransferError`。detail 为语言无关诊断，前端按当前语言本地化展示。
+
 ## HostConfig（主机配置，不含明文凭据）
 
 ```ts
@@ -16,6 +24,7 @@
   privateKeyPath: string | null;
   passphraseRef: string | null;     // 私钥口令引用键
   remark: string | null;
+  group: string;              // 分组名，空串 = "未分组"
 }
 ```
 
@@ -46,6 +55,21 @@
   diskUsage: number;          // 0.0 ~ 100.0（根分区）
   diskAvailableBytes: number; // 根分区剩余容量
   diskTotalBytes: number;     // 根分区总容量
+  network: NetworkSnapshot;
+}
+```
+
+### NetworkSnapshot / NetworkInterface（网络采集）
+
+```ts
+interface NetworkSnapshot {
+  available: boolean;         // /proc/net/dev 是否成功读取并解析（区分失败与无候选接口）
+  interfaces: NetworkInterface[]; // 不含 lo 的候选网卡，按远端返回顺序
+}
+interface NetworkInterface {
+  name: string;               // 网卡接口名
+  receiveBytesPerSecond: number | null;   // 下行速率；首次采样或计数异常时为 null
+  transmitBytesPerSecond: number | null;  // 上行速率；首次采样或计数异常时为 null
 }
 ```
 
@@ -58,6 +82,7 @@
   sessionId: string | null;
   status: 'Pending' | 'Running' | 'Done' | 'Failed';
   createdAt: number;
+  error?: AppErrorInfo | null; // Failed 时存在
 }
 ```
 
@@ -75,7 +100,7 @@
   transferredBytes: number;
   speedBps: number;
   status: 'Pending' | 'Running' | 'Done' | 'Failed' | 'Cancelled';
-  errorMessage: string | null; // Failed 时记录原因
+  error: AppErrorInfo | null; // Failed 时记录结构化原因；Cancelled 为 null
   createdAt: number;
 }
 ```
@@ -95,7 +120,7 @@
 
 ## 事件 Payload
 
-见 [API.md](API.md#2-事件后端--前端流式推送)：SessionStatusEvent、ConnectionProgressEvent、TerminalDataEvent、SftpProgressEvent、SftpTaskStatusEvent、TaskStatusEvent。
+见 [API.md](API.md#2-事件后端--前端流式推送)：SessionStatusEvent、ConnectionProgressEvent、TerminalDataEvent、SftpProgressEvent、SftpTaskStatusEvent、TaskStatusEvent（错误字段均为 `error: AppErrorInfo | null`）。
 
 ## 序列化约定
 

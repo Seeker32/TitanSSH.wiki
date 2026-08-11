@@ -2,7 +2,7 @@
 
 ## 1. invoke 命令（请求/响应）
 
-前端通过 `@tauri-apps/api/core` 的 `invoke` 调用。参数 camelCase，失败时返回带错误信息的 Err。
+前端通过 `@tauri-apps/api/core` 的 `invoke` 调用。参数 camelCase，失败时返回 `AppErrorInfo { code, detail }`（语言无关的稳定错误 payload）。
 
 ### Host
 
@@ -39,18 +39,24 @@
 | `sftp_upload` | `sessionId: string`, `localPath: string`, `remotePath: string` | `TransferTask`（remotePath 为目标目录，后端自动拼接文件名） |
 | `sftp_cancel_task` | `taskId: string` | — |
 
+### Logging
+
+| 命令 | 参数 | 返回 |
+| --- | --- | --- |
+| `set_log_level` | `level: string`（error / warn / info / debug / trace） | —（运行时调整后端日志过滤等级） |
+
 ## 2. 事件（后端 → 前端流式推送）
 
 前端通过 `listen` 注册。所有 payload 与 Rust 模型严格对应。
 
 ### session:status
 ```ts
-{ sessionId: string; status: 'Connecting' | 'Connected' | 'AuthFailed' | 'Disconnected' | 'Timeout' | 'Error'; message: string | null }
+{ sessionId: string; status: 'Connecting' | 'Connected' | 'AuthFailed' | 'Disconnected' | 'Timeout' | 'Error'; error: AppErrorInfo | null }
 ```
 
 ### session:progress（连接阶段诊断）
 ```ts
-{ sessionId: string; phase: 'LoadingCredentials' | 'ConnectingTcp' | 'SshHandshake' | 'Authenticating' | 'OpeningChannel' | 'RequestingPty' | 'StartingShell'; message: string; timestamp: number }
+{ sessionId: string; phase: 'LoadingCredentials' | 'ConnectingTcp' | 'SshHandshake' | 'Authenticating' | 'OpeningChannel' | 'RequestingPty' | 'StartingShell'; timestamp: number }
 ```
 
 ### terminal:data
@@ -60,12 +66,21 @@
 
 ### monitor:snapshot
 ```ts
-{ sessionId: string; timestamp: number; cpuUsage: number; memoryUsage: number; diskUsage: number; diskAvailableBytes: number; diskTotalBytes: number }
+{
+  sessionId: string;
+  timestamp: number;
+  cpuUsage: number;
+  memoryUsage: number;
+  diskUsage: number;
+  diskAvailableBytes: number;
+  diskTotalBytes: number;
+  network: { available: boolean; interfaces: Array<{ name: string; receiveBytesPerSecond: number | null; transmitBytesPerSecond: number | null }> };
+}
 ```
 
 ### task:status（监控长任务状态变更）
 ```ts
-{ taskId: string; status: 'Pending' | 'Running' | 'Done' | 'Failed'; message: string | null }
+{ taskId: string; status: 'Pending' | 'Running' | 'Done' | 'Failed'; error: AppErrorInfo | null }
 ```
 
 ### sftp:progress（约每 500ms）
@@ -75,8 +90,16 @@
 
 ### sftp:task_status
 ```ts
-{ taskId: string; sessionId: string; status: 'Pending' | 'Running' | 'Done' | 'Failed' | 'Cancelled'; errorMessage: string | null }
+{ taskId: string; sessionId: string; status: 'Pending' | 'Running' | 'Done' | 'Failed' | 'Cancelled'; error: AppErrorInfo | null }
 ```
+
+### AppErrorInfo
+```ts
+{ code: string; detail: string | null }
+```
+- `code`：稳定英文错误码（如 `SshConnectionError`、`AuthenticationError`、`SessionNotFound`、`SftpPathNotFound`），由后端 `AppError::code()` 保证
+- `detail`：底层诊断文本，语言无关，供前端 `formatAppError` 本地化摘要后展示
+- 未知 code 前端回退到通用文案（`error.Unknown`），不因新增错误码而崩溃
 
 ## 3. 状态机
 
@@ -93,8 +116,8 @@ Connecting ──成功──▶ Connected
 ### 长任务（TaskInfo / TransferTask）
 ```
 Pending ─▶ Running ─▶ Done
-               ├─▶ Failed（errorMessage 记录原因）
-               └─▶ Cancelled（主动取消，errorMessage 为 null）
+               ├─▶ Failed（error 记录结构化原因）
+               └─▶ Cancelled（主动取消，error 为 null）
 ```
 
 - 状态迁移由后端所属 module 校验并更新 registry（单一事实），非法/迟到迁移被拒绝且不发事件；终态为 `Failed` / `Done`（监控）或 `Done` / `Failed` / `Cancelled`（SFTP）
@@ -105,5 +128,6 @@ Pending ─▶ Running ─▶ Done
 - 时间戳一律 Unix 毫秒（`chrono::Utc::now().timestamp_millis()`）
 - 枚举序列化：camelCase（serde `rename_all = "camelCase"`）
 - 事件名固定命名空间：`terminal:` / `session:` / `monitor:` / `task:` / `sftp:`
-- 命令失败统一返回 `Err(String)`，前端展示错误消息；连接类错误同时通过 `session:status` 事件推送
+- 命令失败统一返回 `AppErrorInfo`（不再回退到裸字符串），前端 `toAppError` 兜底规范化未知 rejection
+- 连接类错误同时通过 `session:status` 事件推送
 - 前端收到事件先校验存在性（如未知 taskId 忽略），不允许因过期事件崩溃
