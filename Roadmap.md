@@ -6,7 +6,7 @@
 - 版本：0.1.3（Cargo.toml / tauri.conf.json / package.json 保持一致）
 - Phase 1 已交付：主机管理、多标签终端、服务器监控、SFTP 文件传输
 - Phase 2 起步：多语言、日志等级、终端主题、主机分组/搜索、网络接口监控、稳定错误码、自动化发布
-- 服务架构：host / terminal / monitor / sftp 四服务 + session_manager 协调层 + ssh_transport 深层传输模块 + logging 命令；process_service 未开始
+- 服务架构：host / terminal / monitor / sftp 四服务 + session_manager 协调层 + ssh_transport 深层传输模块 + host_identity 主机身份服务 + logging 命令；process_service 未开始
 - 架构深化已完成（2026-08-07）：Session 生命周期后端权威化、运行时 module 隔离、SSH transport 深化、任务状态单一事实、HostConfig 持久化深化
 
 ## 已完成功能
@@ -22,6 +22,7 @@
 | SFTP | 目录浏览、右键操作、上传/下载、进度（500ms）、取消、失败重试 | ✅ |
 | 凭据安全 | keyring 集成，无明文落盘，保存/删除带失败补偿 | ✅ |
 | 多语言 | zh-CN / en-US，跟随系统 + 手动切换 | ✅ |
+| 主机身份校验 | 共享校验门（认证前）+ 未知/变更 challenge、仅本次接受、接受并保存、二次确认替换、Session 级临时信任、HostConfig 生命周期自动清理、Settings 只读可信主机清单 | ✅ |
 | 日志等级 | error → trace 五档，设置面板切换并同步后端 | ✅ |
 | 终端主题 | 6 套完整 xterm 色板，跨会话共享 | ✅ |
 | 错误码 | AppErrorInfo 稳定英文 code + detail，语言无关 | ✅ |

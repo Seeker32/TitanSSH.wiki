@@ -45,6 +45,23 @@
 | --- | --- | --- |
 | `set_log_level` | `level: string`（error / warn / info / debug / trace） | —（运行时调整后端日志过滤等级） |
 
+### Host Identity（主机身份）
+
+| 命令 | 参数 | 返回 |
+| --- | --- | --- |
+| `accept_host_identity` | `challengeId: string` | —（仅本次接受，放行该 Runtime Session 的全部等待连接） |
+| `accept_and_save_host_identity` | `challengeId: string` | —（未知主机：接受并保存；已保存 key 不一致：二次确认后的替换；写入失败以 `HostKeySaveFailed` 结构化返回） |
+| `reject_host_identity` | `challengeId: string` | —（拒绝并关闭整个 Runtime Session，后端完成 teardown） |
+| `list_trusted_hosts` | — | `TrustedHostInfo[]`（Settings 只读清单） |
+
+`TrustedHostInfo`：
+```ts
+{ host: string; port: number; algorithm: string; fingerprint: string }
+// 按 host 字典序 + port 稳定排序；fingerprint 为 OpenSSH 风格 SHA256:base64，
+// 由后端从完整公钥 blob 计算；前端只消费 typed JSON，绝不解析 known_hosts 文本。
+// 空信任存储返回 []；读取/解析失败以 TrustStoreError 结构化返回，不伪装成空列表。
+```
+
 ## 2. 事件（后端 → 前端流式推送）
 
 前端通过 `listen` 注册。所有 payload 与 Rust 模型严格对应。
@@ -56,7 +73,19 @@
 
 ### session:progress（连接阶段诊断）
 ```ts
-{ sessionId: string; phase: 'LoadingCredentials' | 'ConnectingTcp' | 'SshHandshake' | 'Authenticating' | 'OpeningChannel' | 'RequestingPty' | 'StartingShell'; timestamp: number }
+{ sessionId: string; phase: 'LoadingCredentials' | 'ConnectingTcp' | 'SshHandshake' | 'VerifyingHostKey' | 'Authenticating' | 'OpeningChannel' | 'RequestingPty' | 'StartingShell'; timestamp: number }
+```
+
+### host-identity:challenge
+```ts
+{
+  challengeId: string; sessionId: string;
+  host: string; port: number;
+  kind: 'Unknown' | 'Changed';
+  keyAlgorithm: string; fingerprint: string;             // 服务器呈现 key（认证前）
+  storedAlgorithm?: string | null; storedFingerprint?: string | null;  // Changed 专属：已保存记录
+  timestamp: number;
+}
 ```
 
 ### terminal:data
