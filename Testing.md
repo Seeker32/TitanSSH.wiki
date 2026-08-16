@@ -25,6 +25,8 @@ cd src-tauri && cargo test   # Rust 全量测试（含 proptest）
 - **stores.test.ts**：session（状态事件应用、closeSession 清理）、monitor / sftp（任务状态流转、invoke 返回前事件缓存补投、latest-wins、clearSession 清理缓存）
 - **i18n.test.ts**：translate 命名参数替换、formatAppError（未知 code 回退、detail 拼接）、toAppError 规范化
 - **log-level.test.ts**：readLogLevel 读取回退（损坏存储回退 info）、setLogLevel 调用 invoke
+- **logs.test.ts**：日志 store（load 成功/失败/非数组防御、export 调用与错误）
+- **log-viewer.test.tsx**：设置日志查看器（渲染/空态/错误态、刷新、2 秒轮询与卸载停止、导出对话框取消不 invoke）
 - **terminal-theme.test.ts**：readTerminalTheme 读取回退、主题设置持久化
 - **release-notes.test.ts / release-workflow.test.ts**：release-notes.mjs 发布说明提取与工作流契约
 - **components.test.tsx**：组件渲染与交互（无业务逻辑断言）
@@ -48,7 +50,7 @@ cd src-tauri && cargo test   # Rust 全量测试（含 proptest）
 | models | proptest 属性测试（毫秒时间戳、百分比、端口范围） |
 | storage（host_store / secure_store） | CRUD 与凭据引用键管理 |
 | errors（app_error） | 稳定英文错误码、IPC payload 序列化、不泄漏第三方错误类型 |
-| commands（logging） | 日志等级解析（合法值接受、非法值拒绝） |
+| commands（logging） | 日志等级解析（合法值接受、非法值拒绝）、core/logging 日志落盘/读取/导出/截断 |
 
 ## 约定
 

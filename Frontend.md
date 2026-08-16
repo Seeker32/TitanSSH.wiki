@@ -33,6 +33,7 @@ src/
 │   ├── theme.ts            #   应用明暗主题
 │   ├── locale.ts           #   界面语言（跟随系统 + 手动切换 + localStorage）
 │   ├── log-level.ts        #   日志等级（invoke set_log_level 同步后端）
+│   ├── logs.ts             #   日志查看器投影（get_recent_logs 轮询 + export_logs 导出）
 │   └── terminal-theme.ts   #   SSH 终端主题偏好（跨会话共享）
 ├── types/                  # TS 类型定义（与 Rust 模型 camelCase 对齐）
 │   ├── host.ts · session.ts · monitor.ts · sftp.ts
@@ -51,6 +52,7 @@ src/
 | theme | theme: 'light' | 'dark' | 应用主题切换（DOM data-theme + localStorage + 系统偏好） |
 | locale | locale: 'zh-CN' | 'en-US' | `detectLocale` 跟随系统语言，`initLocale` 优先本地存储，`setLocale` 持久化 |
 | log-level | logLevel: 'error'..'trace' | `setLogLevel` invoke `set_log_level` 同步后端日志过滤器并持久化 |
+| logs | lines、loadError、exportError | 日志查看器投影：`load` invoke `get_recent_logs`（非数组响应防御回退空列表），`export` invoke `export_logs` 复制日志文件 |
 | terminal-theme | terminalTheme | 跨会话共享的 SSH 终端主题偏好（localStorage） |
 
 ## 关键流程
@@ -90,8 +92,9 @@ closeSession(sessionId) → invoke('close_session')（后端统一 teardown Term
 - 快速完成/快速失败事件先于 invoke 返回时缓存，任务元数据写入后补投，避免任务卡 Pending
 
 ### 设置对话框（FooterActions）
-- 侧栏底部齿轮入口，三个分区：通用（语言切换）、终端（6 套主题卡片预览选择）、日志（五档等级下拉）
+- 侧栏底部齿轮入口，三个分区：通用（语言切换）、终端（6 套主题卡片预览选择）、日志（五档等级下拉 + 内嵌日志查看器）
 - 语言切换即时生效（所有文案经 `translate(locale, key)` 渲染）；日志等级写入后立即 invoke 同步后端
+- 日志查看器（LogViewer）：挂载即加载并每 2 秒轮询 `get_recent_logs`（卸载停止，latest-wins 丢弃迟到响应），刷新按钮手动重拉，导出经 `export_logs` 由后端弹出保存对话框并复制日志文件（目标路径不经 IPC 边界，防重入）；日志行纯文本展示不解析
 
 ## 测试策略（前端）
 

@@ -44,6 +44,8 @@
 | 命令 | 参数 | 返回 |
 | --- | --- | --- |
 | `set_log_level` | `level: string`（error / warn / info / debug / trace） | —（运行时调整后端日志过滤等级） |
+| `get_recent_logs` | — | `string[]`（日志文件最近 500 行，最新在末尾，供设置面板查看器轮询） |
+| `export_logs` | — | —（后端弹出原生保存对话框并把日志文件复制到所选路径；目标路径不经 IPC 边界，用户取消视为成功） |
 
 ### Host Identity（主机身份）
 

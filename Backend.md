@@ -4,7 +4,7 @@
 
 ```
 src-tauri/src/
-├── lib.rs            # 应用入口：注册插件、SessionManager/MonitorService/SftpService、16 个 invoke 命令
+├── lib.rs            # 应用入口：注册插件、SessionManager/MonitorService/SftpService、18 个 invoke 命令
 ├── main.rs           # 启动入口
 ├── commands/         # Tauri 命令层（薄封装，只委托，无业务逻辑）
 │   ├── host.rs       #   list_hosts / save_host / delete_host
@@ -12,7 +12,7 @@ src-tauri/src/
 │   │                 #   resize_terminal / list_sessions
 │   ├── monitor.rs    #   start_monitoring / stop_monitoring / get_monitor_status
 │   ├── sftp.rs       #   sftp_list_dir / sftp_download / sftp_upload / sftp_cancel_task
-│   └── logging.rs    #   set_log_level
+│   └── logging.rs    #   set_log_level / get_recent_logs / export_logs
 ├── core/             # 核心服务层
 │   ├── session_manager.rs  # 会话协调器（纯协调，不实现 IO）
 │   ├── terminal_service.rs # 终端服务（连接 + PTY + 双向 IO 工作线程）
@@ -20,6 +20,7 @@ src-tauri/src/
 │   ├── host_service.rs     # 深层 HostConfig 持久化（校验 + 凭据 + 补偿）
 │   ├── monitor_service.rs  # 监控任务生命周期管理（单实例 + 任务状态单一事实）
 │   ├── monitor_worker.rs   # 采集循环（注入 connect_fn + /proc 解析 + 网络速率）
+│   ├── logging.rs          # 日志基础设施（LogStore + 全局 Logger：stderr + 日志文件）
 │   └── sftp_service.rs     # SFTP 目录 + 传输任务队列（任务状态单一事实）
 ├── models/           # 数据模型（serde camelCase）
 │   ├── host.rs       #   HostConfig / SaveHostRequest / AuthType（含 group 分组）
@@ -82,6 +83,7 @@ src-tauri/src/
 ### Storage
 - `HostStore`：hosts.json 存储于 Tauri app config dir，增删改查 + 排序
 - `SecureStore`：`password_key(host_id)` / `passphrase_key(host_id)` 作为 keyring 条目键
+- 日志文件：`app_log_dir()/titanssh.log`，追加写、启动时超 10MB 截断；`LogStore`（core/logging.rs）提供最近行读取与导出复制
 
 ## 技术依赖
 
@@ -93,7 +95,7 @@ src-tauri/src/
 | keyring 3.6 | OS 凭据存储（apple-native / windows-native / sync-secret-service） |
 | uuid / chrono | 任务 ID 与毫秒时间戳 |
 | thiserror / anyhow | 错误处理 |
-| log + env_logger | 后端日志（等级由 `set_log_level` 运行时调整） |
+| log + env_logger | 后端日志：自定义 Logger 同时写 stderr（env_logger 格式化）与应用日志目录文件（等级由 `set_log_level` 运行时调整） |
 | tauri-plugin-shell / tauri-plugin-dialog | shell 与文件对话框 |
 
 ## 开发依赖
@@ -101,4 +103,4 @@ src-tauri/src/
 - macOS 附加 security-framework 3.7
 
 ## 测试覆盖
-`#[cfg(test)]` 存在于：host_service（save/delete 组合与补偿、无明文 proptest）、session_manager、terminal_service、ssh_transport、monitor_worker（含网络速率解析）、monitor_service（迁移合法性）、sftp_service（worker 全链路 + transition）、models（proptest）、storage（host_store、secure_store）、errors（错误码稳定）、commands（logging 等级解析）。运行：`cd src-tauri && cargo test`
+`#[cfg(test)]` 存在于：host_service（save/delete 组合与补偿、无明文 proptest）、session_manager、terminal_service、ssh_transport、monitor_worker（含网络速率解析）、monitor_service（迁移合法性）、sftp_service（worker 全链路 + transition）、models（proptest）、storage（host_store、secure_store）、errors（错误码稳定）、commands（logging 等级解析）、core/logging（格式、最近行、导出、截断、安装幂等）。运行：`cd src-tauri && cargo test`
