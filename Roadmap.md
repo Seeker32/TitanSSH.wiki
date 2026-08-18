@@ -48,10 +48,11 @@
 ## 已知技术债 / 注意点
 
 - `monitor_worker` 失败不自动重连（设计决策，后续可加退避重试）
-- 采集脚本依赖 Linux `/proc`（`/proc/meminfo`、`/proc/stat`），不支持 BSD/macOS 远端
+- 采集脚本依赖 Linux `/proc`（`/proc/meminfo`、`/proc/stat`、`/proc/net/dev`），不支持 BSD/macOS 远端；首轮无基线的 CPU 与网络速率为 null（未知），CPU/内存/磁盘字段缺失时为 null 而非 0%
 - SFTP 连接后台失败只交付一次，由下一次操作触发按需重连（无主动后台重连）
 - 会话关闭后 SFTP registry 立即移除并丢弃迟到连接结果；前端仅清理投影
 - E2E 依赖 `__TAURI_TEST__` 注入，覆盖 UI 闭环但不覆盖真实 SSH 协议路径（真实连接由 Rust 单测覆盖，含 `TITAN_SSH_E2E_*` 环境变量驱动的真实 SSH 并发 E2E）
+- 分组重命名/删除为逐主机顺序保存，主机多时耗时线性增长
 
 ## 维护约定
 

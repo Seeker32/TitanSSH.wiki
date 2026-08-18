@@ -11,7 +11,7 @@
                    │ invoke（请求/响应）  ·  event（流式）
 ┌──────────────────▼──────────────────────────┐
 │ Tauri 命令层 (commands/)                    │
-│  host · session · monitor · sftp            │
+│  host · session · monitor · sftp · logging  │
 │  薄封装：参数校验 → 调用 core → 返回模型     │
 └──────────────────┬──────────────────────────┘
 ┌──────────────────▼──────────────────────────┐
@@ -22,7 +22,7 @@
 └──────────────────┬──────────────────────────┘
 ┌──────────────────▼──────────────────────────┐
 │ 存储 (storage/) · 模型 (models/) · 错误 (errors/)│
-│  host_store · secure_store                  │
+│  host_store · secure_store · app_error       │
 └─────────────────────────────────────────────┘
 ```
 
@@ -34,16 +34,17 @@
 - 关闭标签页时只调 `close_session`，会话生命周期由后端统一管理
 
 ### 通信模型
-- **invoke**：请求/响应。如 `open_session`、`sftp_list_dir`、`write_terminal`
+- **invoke**：请求/响应。如 `open_session`、`sftp_list_dir`、`write_terminal`、`set_log_level`
 - **event**：流式推送。如 `terminal:data`、`session:status`、`monitor:snapshot`
 - 所有 payload 均为结构化 JSON（camelCase），前后端类型定义一一对应（Rust serde `rename_all = "camelCase"` + TS types）
+- 错误统一为语言无关的 `AppErrorInfo { code, detail }`：code 为稳定英文标识，detail 保留底层诊断，由前端按当前语言本地化展示
 
 ### 服务隔离
-- `terminal_service`：会话建立、PTY、终端双向 IO（约 1100 行，唯一持有终端工作线程逻辑）
-- `ssh_transport`：深层 SSH transport module（约 970 行），对外只暴露 Terminal / SFTP / Exec 三种 opaque capability；`ssh2::Session`、Channel、blocking mode 与第三方错误转换全部留在内部，不向上层泄漏
-- `sftp_service`：SFTP 目录浏览、传输任务队列（上传/下载/取消），每条会话复用一条独立 SFTP 连接并串行操作（约 1560 行）
-- `monitor_service` + `monitor_worker`：独立 SSH 长连接周期采集，单实例管理（共约 1000 行）
-- `host_service`：深层 HostConfig 持久化 module（约 950 行），拥有校验、凭据写入与引用解析、落盘与失败补偿的完整 save/delete 流程
+- `terminal_service`：会话建立、PTY、终端双向 IO（约 1030 行，唯一持有终端工作线程逻辑）
+- `ssh_transport`：深层 SSH transport module（约 975 行），对外只暴露 Terminal / SFTP / Exec 三种 opaque capability；`ssh2::Session`、Channel、blocking mode 与第三方错误转换全部留在内部，不向上层泄漏
+- `sftp_service`：SFTP 目录浏览、传输任务队列（上传/下载/取消），每条会话复用一条独立 SFTP 连接并串行操作（约 1600 行）
+- `monitor_service` + `monitor_worker`：独立 SSH 长连接周期采集（CPU / 内存 / 磁盘 + 网络接口速率），单实例管理（共约 1300 行）
+- `host_service`：深层 HostConfig 持久化 module（约 960 行），拥有校验、凭据写入与引用解析、落盘与失败补偿的完整 save/delete 流程，含分组字段
 - `session_manager`：纯协调层，注册/索引/生命周期，不实现 IO 或采集（约 375 行）
 
 ### 连接模型（ssh_transport 深化）
@@ -60,7 +61,7 @@ open_session (invoke)
       LoadingCredentials → ConnectingTcp → SshHandshake
       → Authenticating → OpeningChannel → RequestingPty → StartingShell
   → 成功: Connected（先更新后端 runtime_status，再 emit session:status）
-  → 失败: AuthFailed | Timeout | Error（emit session:status + message）
+  → 失败: AuthFailed | Timeout | Error（emit session:status + error）
   → 建立后 emit terminal:data 流式输出
 前端 openSession → startMonitoring（独立监控任务）
 close_session → 后端统一 teardown：停止 Terminal → 清理该会话的
@@ -77,12 +78,12 @@ close_session → 后端统一 teardown：停止 Terminal → 清理该会话的
 | 事件 | 方向 | 触发时机 |
 | --- | --- | --- |
 | `terminal:data` | 后端 → 前端 | 终端输出（UTF-8，4KB 缓冲非阻塞读） |
-| `session:status` | 后端 → 前端 | 会话状态变更（Connecting/Connected/AuthFailed/Timeout/Error/Disconnected） |
+| `session:status` | 后端 → 前端 | 会话状态变更（Connecting/Connected/AuthFailed/Timeout/Error/Disconnected），携带 `error: AppErrorInfo` |
 | `session:progress` | 后端 → 前端 | 连接阶段诊断（连接中的卡点提示） |
-| `monitor:snapshot` | 后端 → 前端 | 每 2 秒采集一次服务器指标 |
-| `task:status` | 后端 → 前端 | 监控长任务状态变更（Pending/Running/Done/Failed） |
+| `monitor:snapshot` | 后端 → 前端 | 每 2 秒采集一次服务器指标（含网络接口速率；缺失指标为 null） |
+| `task:status` | 后端 → 前端 | 监控长任务状态变更（Pending/Running/Done/Failed），携带 `error: AppErrorInfo` |
 | `sftp:progress` | 后端 → 前端 | 传输进度（约每 500ms） |
-| `sftp:task_status` | 后端 → 前端 | 任务状态变更（Pending/Running/Done/Failed/Cancelled） |
+| `sftp:task_status` | 后端 → 前端 | 任务状态变更（Pending/Running/Done/Failed/Cancelled），携带 `error: AppErrorInfo` |
 
 ## 5. 并发模型
 
@@ -90,6 +91,7 @@ close_session → 后端统一 teardown：停止 Terminal → 清理该会话的
 - **std::sync::mpsc**：前端写操作通过 channel 发送 `TerminalCommand`（Input/Resize/Shutdown）给终端工作线程
 - **Arc<AtomicBool> shutdown**：会话关闭信号，线程轮询退出
 - **opaque capability**：Terminal / SFTP / Exec 各自持独立 `ssh2::Session`，transport 内部持有 channel 所有权与 blocking mode 调度；registry 锁只用于短暂查找，不跨远程 IO，不同 Session 可并发
+- **监控采集**：monitor_worker 每 2 秒开新 channel 执行远端脚本一次，CPU 用相邻 `/proc/stat` 采样增量计算（累计不含 guest，避免双重计数），网络速率用相邻 `/proc/net/dev` 计数差计算（首次采样为 null）；CPU/内存/磁盘字段缺失时为 null（未知），不伪造 0%
 
 ## 6. 安全设计
 
@@ -99,3 +101,4 @@ close_session → 后端统一 teardown：停止 Terminal → 清理该会话的
 - 删除顺序：先落盘移除条目（commit 点），成功后再尽力清理两个凭据 key（幂等）
 - `secure_store` 基于 keyring（macOS Keychain / Windows Credential Manager / Linux secret-service）
 - macOS 额外启用 hardened runtime + entitlements
+- 跨边界错误不携带已本地化文案，只传稳定英文 code + 诊断 detail，避免语言泄漏到后端
