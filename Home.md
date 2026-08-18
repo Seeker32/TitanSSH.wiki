@@ -1,6 +1,6 @@
 # TitanSSH Wiki
 
-TitanSSH（ssh-terminal-manager）是一个基于 **Tauri 2 + React 19 + Rust** 的跨平台桌面 SSH 运维客户端，提供 SSH 终端、文件传输（SFTP）、服务器监控与进程管理能力。
+TitanSSH 是一个基于 **Tauri 2 + React 19 + Rust** 的跨平台桌面 SSH 运维客户端，提供 SSH 终端、文件传输（SFTP）、服务器监控与进程管理能力。
 
 本文档为仓库现状的工程 Wiki，长期维护，与代码同步演进。
 
