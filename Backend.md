@@ -72,7 +72,7 @@ src-tauri/src/
 - 每条会话复用一条独立 SFTP 连接并串行远程操作；registry 锁只用于短暂查找
 - `enqueue_download` / `enqueue_upload`：任务入队（Pending），后台线程执行
 - `transition_task`：单一迁移入口，先更新 registry（含 error）再 emit `sftp:task_status`；终态迁移同步移除取消令牌
-- `CancelToken`（Arc<AtomicBool>）支持任务取消；`cleanup_session` 以 registry 为权威，终态任务不重复取消，清理后整会话任务移除
+- `CancelToken` 以原子仲裁取消与安全发布：提交已开始时最终结果由实际发布决定；`cleanup_session` 立即关闭 capability 并请求取消，活任务保留到 worker 发布唯一终态后移除
 - 进度约每 500ms emit 一次 `sftp:progress`；测试使用内存 SFTP adapter（`memory_sftp`）覆盖真实 worker 全链路
 
 ### 错误模型（errors/app_error.rs）

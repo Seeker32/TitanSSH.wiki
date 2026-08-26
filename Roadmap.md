@@ -1,6 +1,6 @@
 # 现状与路线图
 
-最后更新：2026-08-18（v0.1.5）
+最后更新：2026-08-26（v0.1.5）
 
 状态标记：✅ 已交付　🚧 进行中　📋 规划
 
@@ -9,7 +9,7 @@
 - 分支：`dev`（活跃开发；生产发布走 github origin 标签流程）
 - 版本：0.1.5（Cargo.toml / tauri.conf.json / package.json 三处一致，Cargo.lock 仅 titanssh 条目）
 - Phase 1 已交付：主机管理、多标签终端、服务器监控、SFTP 文件传输、主机身份校验、日志体系、i18n、三平台发布流水线
-- 服务架构：host / terminal / monitor / sftp 四服务 + session_manager 协调层 + ssh_transport 深层传输模块；identity / logging / storage 能力已内聚于核心层；process_service 未开始
+- 服务架构：host / terminal / monitor / process / sftp 五服务 + session_manager 协调层 + ssh_transport 深层传输模块；identity / logging / storage 能力已内聚于核心层
 - 架构深化已完成（2026-08-07）：Session 生命周期后端权威化、运行时 module 隔离、SSH transport 深化、任务状态单一事实、HostConfig 持久化深化 —— 详见 [Architecture](Architecture.md)
 
 ## 已完成功能
@@ -23,6 +23,7 @@
 | 主机身份校验 | 应用独立 known_hosts（OpenSSH 格式，fail-closed）；首次连接内联确认卡（接受并保存 / 仅本次接受 / 替换 / 拒绝）；已保存 key 静默放行；信任记录随 HostConfig 生命周期自动清理 | ✅ |
 | 可信主机清单 | Settings 只读清单：endpoint、算法、SHA-256 指纹，稳定排序；不提供手动增删（随主机生命周期管理） | ✅ |
 | 服务器监控 | CPU / 内存 / 磁盘 / 网卡接口速率（含趋势），按会话采集推送；任务生命周期终态与异常防护 | ✅ |
+| 进程管理 | 按会话采集结构化进程快照，展示 CPU、内存与进程状态 | ✅ |
 | SFTP | 目录浏览、上传/下载、进度、取消、失败重试、覆盖确认 | ✅ |
 | SFTP 传输工程 | 每会话 5 通道传输池、控制/传输连接分离、跨会话公平调度、安全发布（同目录临时文件 + no-clobber/原子替换）、冲突策略 Reject/Overwrite | ✅ |
 | 凭据安全 | keyring 集成，无明文落盘，保存/删除带失败补偿、三态凭据输入 | ✅ |
@@ -33,7 +34,6 @@
 
 ## 近期演进（Phase 2 候选）
 
-- **ProcessService（P0）**：进程管理服务（与监控并列的独立服务），复用 monitor 的任务生命周期模型；AGENTS.md 声明的核心支柱，当前完全缺失
 - **自动更新（P1）**：tauri updater 接入，需签名证书（macOS 公证 / Windows 代码签名）；先做 dev 预览通道
 - **Linux 构建与发布（P1）**：release.yml 矩阵增加 ubuntu（deb/AppImage）；代码已具备 keyring 回退
 - **真实 SSH 的 E2E 门禁（P1）**：当前 e2e 全部 mock 化，不触达真实协议；起容器化 sshd 夹具，纳入 release 门禁

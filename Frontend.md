@@ -47,7 +47,7 @@ src/
 | host | hosts、loading、error、searchQuery、selectedHostId | 主机列表 CRUD，`filterHosts` / `groupHosts` 纯函数（搜索匹配名称/地址/分组），`renameGroup` / `deleteGroup` 逐个保存受影响主机 |
 | session | sessions: Map<id, SessionInfo>、activeView、statusMessage | 会话生命周期，`applySessionStatus/Progress` 消费后端权威事件；Connected 后初始化该会话 SFTP 根目录；closeSession 只请求后端 teardown 后清理本地投影（含 monitor/sftp 的 clearSession）；事件监听入口 `initListeners` |
 | monitor | snapshots、selectedInterfaces、networkTrends、tasks、sessionTaskMap、pendingTaskEvents | 监控快照缓存、网卡选择（只接受最新快照候选）、所选网卡 60s 趋势窗口（TREND_WINDOW_MILLIS）、长任务状态机、事件缓存补投 |
-| sftp | sessionStates: Map<sessionId, SftpState>、pendingTaskEvents | 目录浏览、任务队列、进度更新，监听 `sftp:progress` / `sftp:task_status`，同样带事件缓存补投 |
+| sftp | sessionStates: Map<sessionId, SftpState>、pendingTaskEvents、recentTransfers | 目录浏览、任务队列、进度更新；已关闭会话的 `sftp:task_finished` 写入有界近期记录，迟到 invoke 不得重建 projection |
 | layout | sidebarWidth、collapsedGroups、monitorCollapsed | 侧栏拖拽宽度（clamp 到视口）、分组折叠状态持久化、监视条折叠 |
 | theme | theme: 'light' | 'dark' | 应用主题切换（DOM data-theme + localStorage + 系统偏好） |
 | locale | locale: 'zh-CN' | 'en-US' | `detectLocale` 跟随系统语言，`initLocale` 优先本地存储，`setLocale` 持久化 |
